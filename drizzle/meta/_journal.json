@@ -36,6 +36,13 @@
       "when": 1791285039314,
       "tag": "0004_breezy_goblin_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792992969217,
+      "tag": "0005_cute_clint_barton",
+      "breakpoints": true
     }
   ]
 }
