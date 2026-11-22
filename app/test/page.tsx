@@ -392,7 +392,7 @@ const Page = () => {
 
       
       <script
-  src="http://localhost:3000/widget.js"
+  src="https://omnisupportai.vercel.app/dashboard/widget.js"
   data-id="930565d7-03b8-4647-942f-777410049579"
   defer
 />
