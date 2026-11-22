@@ -1,332 +1,475 @@
 'use client'
-import React from 'react'
+import React, { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { useState, useRef, useEffect } from 'react'
-import { AlertCircle, ChevronDown} from 'lucide-react';
-import { MessageCircle } from 'lucide-react';
-import Image from 'next/image';
-import { cn } from '@/lib/utils';
-import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
-import { Send } from 'lucide-react';
-import Link from 'next/link';
+import { AlertCircle, ChevronDown, MessageCircle, Send } from 'lucide-react'
+import Link from 'next/link'
+import { cn } from '@/lib/utils'
+import { Textarea } from '@/components/ui/textarea'
 
 interface ChatBotMetadata {
-    id: string;
-    color: string;
-    welcome_message: string;
+    id: string
+    color: string
+    welcome_message: string
 }
 
 interface Section {
-    id: string;
-    name: string;
-    source_ids: string[];
+    id: string
+    name: string
+    source_ids: string[]
 }
 
-const EmbedPage = () => {
+const AVATAR_URL =
+    'https://images.unsplash.com/vector-1786096370140-b01477c0599d?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D'
 
-    const searchParams = useSearchParams();
-    const token = searchParams.get("token");
+const Avatar = ({
+    color,
+    className,
+    inHeader = false,
+}: {
+    color: string
+    className?: string
+    inHeader?: boolean
+}) => {
+    const [failed, setFailed] = useState(false)
 
-    const [metadata, setMetadata] = useState<ChatBotMetadata | null>(null);
-    const [sections, setSections] = useState<Section[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [isOpen, setIsOpen] = useState(false);
+    return (
+        <div
+            className={cn(
+                'relative flex shrink-0 items-center justify-center rounded-full text-white',
+                inHeader ? 'ring-2 ring-white/40' : 'border border-[var(--brand-border)] shadow-xs',
+                className
+            )}
+            style={{ backgroundColor: failed ? color : '#ffffff' }}
+        >
+            {failed ? (
+                <MessageCircle className="h-1/2 w-1/2" />
+            ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                    src={AVATAR_URL}
+                    alt="Support Agent"
+                    onError={() => setFailed(true)}
+                    className="h-full w-full rounded-full object-cover"
+                />
+            )}
+            <div
+                className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 bg-emerald-500"
+                style={{ borderColor: inHeader ? color : '#ffffff' }}
+            />
+        </div>
+    )
+}
 
-    const [messages, setMessages] = useState<any[]>([]);
-    const [input, setInput] = useState("");
-    const [isTyping, setIsTyping] = useState(false);
-    const [activeSection, setActiveSection] = useState<string | null>(null);
-    const scrollViewportRef = useRef<HTMLDivElement>(null);
+const EmbedContent = () => {
+    const searchParams = useSearchParams()
+    const token = searchParams.get('token')
+
+    const [metadata, setMetadata] = useState<ChatBotMetadata | null>(null)
+    const [sections, setSections] = useState<Section[]>([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
+    const [isOpen, setIsOpen] = useState(false)
+
+    const [messages, setMessages] = useState<any[]>([])
+    const [input, setInput] = useState('')
+    const [isTyping, setIsTyping] = useState(false)
+    const [activeSection, setActiveSection] = useState<string | null>(null)
+    const messagesContainerRef = useRef<HTMLDivElement>(null)
+
+    const canType = sections.length === 0 || !!activeSection
+
+    const resizeParent = (width: string, height: string, borderRadius: string) => {
+        if (typeof window !== 'undefined') {
+            window.parent.postMessage({ type: 'resize', width, height, borderRadius }, '*')
+        }
+    }
 
     useEffect(() => {
-        document.body.style.backgroundColor = "transparent";
-        document.documentElement.style.backgroundColor = "transparent";
-
-        if (typeof window !== "undefined") {
-            window.parent.postMessage({
-            type: "resize",
-            width: "60px",
-            height: "60px",
-            borderRadius: "30px",
-            },
-            "*"
-        );
-        }
-    }, []);
+        document.body.style.backgroundColor = 'transparent'
+        document.documentElement.style.backgroundColor = 'transparent'
+        document.documentElement.style.overflow = 'hidden'
+        document.body.style.overflow = 'hidden'
+        resizeParent('60px', '60px', '30px')
+    }, [])
 
     const toggleOpen = () => {
-        const newState = !isOpen;
-        setIsOpen(newState);
-
+        const newState = !isOpen
+        setIsOpen(newState)
         if (newState) {
-            window.parent.postMessage({
-                type: "resize",
-                width: "380px",
-                height: "520px",
-                borderRadius: "12px",
-            },
-            "*"
-        );
+            window.parent.postMessage(
+                {
+                    type: 'resize',
+                    width: '380px',
+                    height: '520px',
+                    borderRadius: '16px',
+                    boxShadow: '0 12px 32px rgba(15, 23, 42, 0.16)',
+                },
+                '*'
+            )
         } else {
-            window.parent.postMessage({
-                type: "resize",
-                width: "60px",
-                height: "60px",
-                borderRadius: "30px",
-            },
-            "*"
-        );
+            window.parent.postMessage(
+                {
+                    type: 'resize',
+                    width: '60px',
+                    height: '60px',
+                    borderRadius: '30px',
+                    boxShadow: 'none',
+                },
+                '*'
+            )
         }
-    };
+    }
 
     useEffect(() => {
         if (!token) {
-            setError("Missing session token");
-            setLoading(false);
-            return;
+            setError('Missing session token')
+            setLoading(false)
+            return
         }
 
         const fetchConfig = async () => {
-        try {
-            const res = await fetch(`/api/widget/config?token=${token}`);
-            if (!res.ok) throw new Error("Failed to load widget configuration");
+            try {
+                const res = await fetch(`/api/widgets/config?token=${encodeURIComponent(token)}`)
+                if (!res.ok) throw new Error('Failed to load widget configuration')
 
-            const data = await res.json();
-            setMetadata(data.metadata);
-            setSections(data.sections || []);
+                const data = await res.json()
+                setMetadata(data.metadata)
+                setSections(data.sections || [])
 
-            setMessages([
-                {
-                    role: "assistant",
-                    content: data.metadata.welcome_message || "Hi there, How can I help you today?",
-                    isWelcome: true,
-                    section: null,
-                },
-            ]);
-        } catch (error) {
-            console.error(error);
-            setError("Unable to load chat. Please try again later.");
-        } finally {
-            setLoading(false);
+                setMessages([
+                    {
+                        role: 'assistant',
+                        content: data.metadata?.welcome_message || 'Hi there! How can I help you today?',
+                        isWelcome: true,
+                        section: null,
+                    },
+                ])
+            } catch (err) {
+                console.error(err)
+                setError('Unable to load chat. Please try again later.')
+            } finally {
+                setLoading(false)
+            }
         }
-        };
-        fetchConfig();
-    }, []);
+        fetchConfig()
+    }, [token])
+
+    // Sync human agent replies from the dashboard Inbox in real time
+    useEffect(() => {
+        if (!token || !isOpen || isTyping) return
+
+        const syncMessages = async () => {
+            try {
+                const res = await fetch('/api/widgets/messages', {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                })
+                if (!res.ok) return
+
+                const data = await res.json()
+                const serverMessages = data.messages || []
+
+                if (serverMessages.length === 0) return
+
+                setMessages((prev) => {
+                    // Preserve the initial welcome bubble and local section prompts
+                    const localPrefix = prev.filter((m) => m.isWelcome || m.isLocal)
+
+                    const formatted = serverMessages.map((m: any) => ({
+                        id: m.id,
+                        role: m.role,
+                        content: m.content,
+                        section: null,
+                    }))
+
+                    const nextMessages = [...localPrefix, ...formatted]
+                    const lastPrev = prev[prev.length - 1]
+                    const lastNext = nextMessages[nextMessages.length - 1]
+
+                    if (
+                        nextMessages.length !== prev.length ||
+                        lastPrev?.content !== lastNext?.content
+                    ) {
+                        return nextMessages
+                    }
+                    return prev
+                })
+            } catch (err) {
+                console.error('Failed to sync widget messages:', err)
+            }
+        }
+
+        syncMessages()
+        const interval = setInterval(syncMessages, 2500)
+        return () => clearInterval(interval)
+    }, [token, isOpen, isTyping])
 
     useEffect(() => {
-        if (scrollViewportRef.current) {
-            scrollViewportRef.current.scrollIntoView({ behavior: "smooth" });
+        const el = messagesContainerRef.current
+        if (el) {
+            el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
         }
-    }, [messages, isTyping, isOpen]);
+    }, [messages, isTyping, isOpen])
 
-    const handleSend = async () => {};
+    const handleSend = async () => {
+        if (!input.trim() || !token) return
+
+        const currentSection = sections.find((s) => s.name === activeSection)
+        const sourceIds = currentSection?.source_ids || []
+
+        const userMsg = { role: 'user', content: input, section: activeSection }
+        setMessages((prev) => [...prev, userMsg])
+        setInput('')
+        setIsTyping(true)
+
+        try {
+            const res = await fetch('/api/chat/public', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                    messages: [...messages, userMsg],
+                    knowledge_source_ids: sourceIds,
+                }),
+            })
+
+            if (res.ok) {
+                const data = await res.json()
+                setMessages((prev) => [
+                    ...prev,
+                    { role: 'assistant', content: data.response, section: null },
+                ])
+            } else {
+                setMessages((prev) => [
+                    ...prev,
+                    {
+                        role: 'assistant',
+                        content: "I'm having trouble connecting right now. Please try again.",
+                        section: null,
+                    },
+                ])
+            }
+        } catch (err) {
+            console.error(err)
+            setMessages((prev) => [
+                ...prev,
+                {
+                    role: 'assistant',
+                    content: "I'm having trouble connecting right now. Please try again.",
+                    section: null,
+                },
+            ])
+        } finally {
+            setIsTyping(false)
+        }
+    }
 
     const handleSectionClick = (sectionName: string) => {
-        setActiveSection(sectionName);
-        const userMsg = { role: "user", content: sectionName, section: null };
-        setMessages((prev) => [...prev, userMsg]);
-        setInput("");
-        setIsTyping(true);
+        setActiveSection(sectionName)
+        const userMsg = { role: 'user', content: sectionName, section: null, isLocal: true }
+        setMessages((prev) => [...prev, userMsg])
+        setInput('')
+        setIsTyping(true)
 
         setTimeout(() => {
-        setIsTyping(false);
-        const aiMsg = {
-        role: "assistant",
-        content: `You can ask me any question related to "${sectionName}"`,
-        section: sectionName,
-        };
-        setMessages((prev) => [...prev, aiMsg]);
-        }, 800);
-    };
+            setIsTyping(false)
+            const aiMsg = {
+                role: 'assistant',
+                content: `You can ask me any question related to "${sectionName}"`,
+                section: sectionName,
+                isLocal: true,
+            }
+            setMessages((prev) => [...prev, aiMsg])
+        }, 800)
+    }
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            handleSend();
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault()
+            handleSend()
         }
-    };
+    }
 
-    const primaryColor = metadata?.color || "#4f39f6";
+    const primaryColor = metadata?.color || '#4f39f6'
 
-    if(loading) return null;
-    if(error && isOpen){
+    const themeVars = {
+        '--brand': primaryColor,
+        '--brand-soft': `color-mix(in srgb, ${primaryColor} 14%, white)`,
+        '--brand-border': `color-mix(in srgb, ${primaryColor} 35%, transparent)`,
+    } as React.CSSProperties
+
+    if (loading) return null
+
+    if (error && isOpen) {
         return (
-            <div className="flex items-center justify-center h-full bg-black/50 p-4">
-                <AlertCircle className="w-10 h-10 mb-2" />
+            <div
+                style={themeVars}
+                className="fixed inset-0 flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-4 text-center text-sm text-slate-700"
+            >
+                <AlertCircle className="mb-2 h-10 w-10 text-[var(--brand)]" />
                 <p>{error}</p>
             </div>
         )
     }
 
-    if(!isOpen){
+    if (!isOpen) {
         return (
             <button
-            onClick={toggleOpen}
-            className="w-14 h-14 rounded-full items-center justify-center shadow-lg hover:brightness-110 transition-all text-white "
-            style={{ backgroundColor: primaryColor }}
+                onClick={toggleOpen}
+                className="flex h-14 w-14 items-center justify-center rounded-full text-white shadow-lg transition-all hover:brightness-110"
+                style={{ backgroundColor: primaryColor }}
+                aria-label="Open chat"
             >
-                <MessageCircle className='w-8 h-8'/>
+                <MessageCircle className="h-7 w-7" />
             </button>
         )
     }
 
-return (
-    <div className="flex flex-col h-full bg-[#0A0A0E] overflow-hidden rounded-xl border border-white/10 shadow-2xl">
-        <div className="h-14 border-b border-white/5 flex items-center justify-between px-4 bg-[#0E0E12] shadow-sm shrink-0 z-20">
-        <div className="flex items-center gap-3">
-            <div className="relative">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 border-black/10 bg-black/20 overflow-hidden">
-                <Image
-                src="https://images.unsplash.com/vector-1786096370140-b01477c0599d?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
-                alt="Support Agent"
-                width={40}
-                height={40}
-                className="w-full h-full object-cover"
-                />
-                </div>
-                <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-[#0A0A0E] border-opacity-10 animate-pulse"></div>
-                </div>
-                <div>
-                    <h1 className="text-sm font-semibold text-white leading-none">
-                        Support
-                    </h1>
-                    <span className="text-[11px] text-emerald-400 font-medium">Online</span>
-                </div>
-            </div>
-            <button
-            onClick={toggleOpen}
-            className="p-2 text-zinc-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-            aria-label="Minimize Chat"
+    return (
+        <div
+            style={themeVars}
+            className="fixed inset-0 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+        >
+            {/* Sticky Top Banner */}
+            <header
+                style={{ backgroundColor: primaryColor }}
+                className="z-20 flex h-16 shrink-0 items-center justify-between px-4 text-white shadow-xs"
             >
-                <ChevronDown className="w-5 h-5" />
-            </button>
-        </div>
-
-        <div className="flex-1 min-h-0 overflow-y-auto bg-zinc-950/30 p-4 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
-            <div className="space-y-6 pb-4">
-                {messages.map((msg, i) => (
-                <div
-                    key={i}
-                    className={cn(
-                    "flex w-full flex-col",
-                    msg.role === "user" ? "items-end" : "items-start"
-                    )}
-                >
-                <div
-                    className={cn(
-                    "flex max-w-[85%] gap-3",
-                    msg.role === "user" ? "flex-row-reverse" : "flex-row"
-                    )}
-                >
-                    {msg.role !== "user" && (
-                <div className="w-9 h-9 relative rounded-full flex items-center justify-center shrink-0 border-black/10 bg-black/20">
-                <Image
-                src="https://images.unsplash.com/vector-1786096370140-b01477c0599d?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
-                alt="Support Agent"
-                width={50}
-                height={50}
-                className="w-full h-full rounded-full object-cover"
-                />
-                <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-[#0A0A0E] border-opacity-10 animate-pulse"></div>
-                </div>
-                    )}
-                <div className="space-y-2">
-                    <div
-                        className={cn(
-                        "p-4 rounded-2xl text-sm leading-relaxed shadow-sm",
-                        msg.role === "user" 
-                        ? "bg-zinc-800 text-zinc-200 rounded-tr-sm"
-                        : "bg-white text-zinc-900 rounded-tl-sm"
-                        )}
-                    >
-                        {msg.content}
+                <div className="flex items-center gap-3">
+                    <Avatar color={primaryColor} className="h-9 w-9" inHeader />
+                    <div>
+                        <h1 className="text-base font-semibold leading-tight text-white">
+                            Support Assistant
+                        </h1>
+                        <span className="text-[11px] font-medium text-white/80">Online</span>
                     </div>
-                    {msg.isWelcome && sections.length > 0 && (
-                        <div className="flex flex-wrap gap-2 pt-1 ml-1 animate-in fade-in slide-in-from-top-1 duration-300">
-                            {sections.map((section) => (
-                                <button
-                                key={section.id}
-                                onClick={() => handleSectionClick(section.name)}
-                                className="px-3 py-1.5 rounded-full border border-zinc-700 bg-zinc-800/50 hover:bg-zinc-700 hover:border-zinc-700 text-zinc-300 text-xs font-medium transition-all"
-                                >
-                                    {section.name}
-                                </button>
-                            ))}
+                </div>
+                <button
+                    onClick={toggleOpen}
+                    className="rounded-lg p-1.5 text-white/90 transition-colors hover:bg-white/15 hover:text-white"
+                    aria-label="Minimize Chat"
+                >
+                    <ChevronDown className="h-5 w-5" />
+                </button>
+            </header>
+
+            {/* Scrollable Middle Messages */}
+            <div
+                ref={messagesContainerRef}
+                className="min-h-0 flex-1 overflow-y-auto bg-[#FAFBFD] px-4 py-4"
+            >
+                <div className="space-y-4 pb-2">
+                    {messages.map((msg, i) => (
+                        <div
+                            key={msg.id || i}
+                            className={cn(
+                                'flex w-full flex-col',
+                                msg.role === 'user' ? 'items-end' : 'items-start'
+                            )}
+                        >
+                            <div
+                                className={cn(
+                                    'flex max-w-[85%] items-start gap-2.5',
+                                    msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'
+                                )}
+                            >
+                                {msg.role !== 'user' && (
+                                    <Avatar color={primaryColor} className="mt-0.5 h-8 w-8" />
+                                )}
+                                <div className="space-y-2">
+                                    <div
+                                        className={cn(
+                                            'rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-2xs',
+                                            msg.role === 'user'
+                                                ? 'rounded-tr-xs border border-[var(--brand-border)] bg-[var(--brand-soft)] text-slate-900'
+                                                : 'rounded-tl-xs bg-[#F1F3F5] text-slate-900'
+                                        )}
+                                    >
+                                        {msg.content}
+                                    </div>
+
+                                    {msg.isWelcome && sections.length > 0 && (
+                                        <div className="flex flex-wrap gap-2 pt-1">
+                                            {sections.map((section) => (
+                                                <button
+                                                    key={section.id}
+                                                    onClick={() => handleSectionClick(section.name)}
+                                                    className="rounded-full border border-[var(--brand-border)] bg-white px-3.5 py-1.5 text-xs font-medium text-[var(--brand)] transition-colors hover:bg-[var(--brand-soft)]"
+                                                >
+                                                    {section.name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+
+                    {isTyping && (
+                        <div className="flex w-full justify-start">
+                            <div className="flex max-w-[85%] flex-row items-start gap-2.5">
+                                <Avatar color={primaryColor} className="mt-0.5 h-8 w-8" />
+                                <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-xs bg-[#F1F3F5] px-4 py-3.5 text-slate-800">
+                                    <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:0.3s]" />
+                                    <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:0.15s]" />
+                                    <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
+                                </div>
+                            </div>
                         </div>
                     )}
                 </div>
-                </div>
-                </div>
-                ))}
-
-                {isTyping && (
-                <div className="flex w-full justify-start">
-                <div className="flex max-w-[85%] gap-3 flex-row">
-                <div className="w-9 h-9 relative rounded-full flex items-center justify-center shrink-0 border-black/10 bg-black/20">
-                <Image
-                src="https://images.unsplash.com/vector-1786096370140-b01477c0599d?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
-                alt="Support Agent"
-                width={50}
-                height={50}
-                className="w-full h-full rounded-full object-cover"
-                />
-                <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-[#0A0A0E] border-opacity-10 animate-pulse"></div>
-                </div>
-                <div className="p-4 rounded-2xl bg-white text-zinc-900 rounded-tl-sm shadow-sm flex items-center gap-1">
-                <div className="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce [animation-delay:0.3s]" />
-                <div className="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce [animation-delay:0.15s]" />
-                <div className="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce" />
-                </div>
-                </div>
-                </div>
-                )}
-                <div ref={scrollViewportRef} />
             </div>
-        </div>
 
-        <div className="p-4 bg-[#0A0A0E] border-t border-white/5 shrink-0 z-20">
-            <div className="relative">
-                <Textarea
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    disabled={!activeSection}
-                    placeholder={
-                    activeSection ? "Type a message..." : "Select a topic above..."
-                }
-                    className="min-h-12.5 max-h-30 pr-12 outline-none text-white bg-zinc-900/50 border-white/10 resize-none rounded-xl disabled:opacity-50 disabled:cursor-not-allowed placeholder:text-zinc-600 focus:ring-1 focus:ring-white/20"
-                />
-                <Button
-            size="icon"
-            onClick={handleSend}
-            disabled={!activeSection || !input.trim()}
-            className={cn(
-            "absolute right-2 bottom-2 h-8 w-8 rounded-lg transition-colors",
-            !activeSection || !input.trim() ? "bg-zinc-800 text-zinc-500" : ""
-            )}
-            style={
-            activeSection && input.trim()
-                ? { backgroundColor: primaryColor, color: "white" }
-                : {}
-            }
-            
-        >
-        <Send className="w-4 h-4" />
-        </Button>
+            {/* Sticky Bottom Input Box */}
+            <footer className="z-20 shrink-0 border-t border-[var(--brand-border)] bg-white px-4 pt-3 pb-2.5">
+                <div className="relative flex items-center">
+                    <Textarea
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        disabled={!canType}
+                        rows={1}
+                        placeholder={canType ? 'Type something...' : 'Select a topic above...'}
+                        className="max-h-24 min-h-[42px] resize-none rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pr-11 pl-3.5 text-sm text-slate-900 shadow-none outline-none placeholder:text-slate-400 focus-visible:border-[var(--brand)] focus-visible:ring-1 focus-visible:ring-[var(--brand-border)] disabled:cursor-not-allowed disabled:opacity-50"
+                    />
+                    <button
+                        type="button"
+                        onClick={handleSend}
+                        disabled={!canType || !input.trim()}
+                        aria-label="Send message"
+                        className={cn(
+                            'absolute right-2 flex h-8 w-8 items-center justify-center rounded-lg transition-colors',
+                            canType && input.trim()
+                                ? 'text-[var(--brand)] hover:bg-[var(--brand-soft)]'
+                                : 'cursor-not-allowed text-slate-300'
+                        )}
+                    >
+                        <Send className="h-4 w-4 fill-current" />
+                    </button>
+                </div>
+                <div className="mt-2 text-center">
+                    <Link
+                        href="/"
+                        target="_blank"
+                        style={{ color: primaryColor }}
+                        className="text-[11px] font-medium transition-opacity hover:opacity-80"
+                    >
+                        Powered by OmniSupport AI
+                    </Link>
+                </div>
+            </footer>
         </div>
-        <div className="mt-2 text-center">
-            <Link
-                href={"/"}
-                className="text-sm text-zinc-600 font-medium hover:text-white transition-colors"
-            >
-                Powered by OmniSupport AI
-            </Link>
-        </div>
-        </div>
-        </div>
-)
+    )
 }
 
-export default EmbedPage
+export default function EmbedPage() {
+    return (
+        <Suspense fallback={null}>
+            <EmbedContent />
+        </Suspense>
+    )
+}

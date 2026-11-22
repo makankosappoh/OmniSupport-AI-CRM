@@ -43,6 +43,20 @@
       "when": 1792992969217,
       "tag": "0005_cute_clint_barton",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793254840316,
+      "tag": "0006_motionless_spencer_smythe",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793258196014,
+      "tag": "0007_large_goliath",
+      "breakpoints": true
     }
   ]
 }

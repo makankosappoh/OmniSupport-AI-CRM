@@ -10,7 +10,7 @@ try {
 
     const headers = Object.fromEntries(req.headers.entries());
 
-    const secret = process.env.SCALEKIT_WEBHOOK_SECRET;
+    const secret = process.env.SCALEKIT_WEBHOOK_SECRET!;
 
     try {
         scalekit.verifyWebhookPayload(secret, headers, body);
