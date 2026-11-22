@@ -10,7 +10,7 @@
         }
 
         // change this to your real domain after hosting
-        var APP_URL = "http://localhost:3000";
+        var APP_URL = "https://omnisupportai.vercel.app/";
 
         fetch(APP_URL + "/api/widgets/session", {
             method: "POST",

@@ -6,7 +6,7 @@ import { AlertCircle, Check, Code, Copy } from "lucide-react";
 const EmbedCodeConfig = ({ chatbotId }: { chatbotId: string | undefined }) => {
   const [copied, setCopied] = useState(false);
 
-  const snippet = `<script src="http://localhost:3000/widget.js" data-id="${chatbotId}" defer></script>`;
+  const snippet = `<script src="${process.env.NEXT_PUBLIC_WEBSITE_URI}/widget.js" data-id="${chatbotId}" defer></script>`;
 
 
 
@@ -32,7 +32,7 @@ const EmbedCodeConfig = ({ chatbotId }: { chatbotId: string | undefined }) => {
         <div className="relative">
           <div className="bg-[#050509] border border-white/10 rounded-lg p-3 pr-11">
             <code className="block whitespace-pre overflow-x-auto text-[11px] leading-relaxed text-zinc-300 font-mono">
-              {`<script src="http://localhost:3000/widget.js" \n  data-id="${
+              {`<script src="${process.env.NEXT_PUBLIC_WEBSITE_URI}/widget.js" \n  data-id="${
               chatbotId || "..."
               }" \n  defer>\n</script>`}
             </code>
