@@ -9,8 +9,8 @@
             return;
         }
 
-        // change this to your real domain after hosting
-        var APP_URL = "https://omnisupportai.vercel.app/";
+        var APP_URL = "https://omnisupportai.vercel.app";
+        var APP_ORIGIN = new URL(APP_URL).origin;
 
         fetch(APP_URL + "/api/widgets/session", {
             method: "POST",
@@ -36,7 +36,7 @@
                 document.body.appendChild(iframe);
 
                 window.addEventListener("message", function (event) {
-                    if (event.origin !== APP_URL) return; // only trust our own embed page
+                    if (event.origin !== APP_ORIGIN) return;
                     if (event.data && event.data.type === "resize") {
                         iframe.style.width = event.data.width;
                         iframe.style.height = event.data.height;
